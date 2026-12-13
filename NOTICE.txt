@@ -1,0 +1,5 @@
+MedGemma 2 is provided under and subject to the Health AI Developer Foundations Terms of Use
+found at https://developers.google.com/health-ai-developer-foundations/terms
+
+3D body model: "Mannequin" from Universal Animation Library by Quaternius, CC0 1.0 (models/mannequin_LICENSE.txt).
+3D engine: three.js, MIT License (vendor/three/LICENSE).

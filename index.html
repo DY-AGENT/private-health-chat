@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private Health Chat</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1f2328; --muted: #6b6f76;
+    --line: #e2e0da; --accent: #2f6f5e; --accent-soft: #e4efe9;
+    --private: #4b3f72; --private-soft: #ece8f5; --warn: #9a3412;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 system-ui, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--ink); height: 100vh; display: flex; }
+  aside { width: 260px; border-right: 1px solid var(--line); background: var(--panel);
+          display: flex; flex-direction: column; padding: 16px; gap: 12px; }
+  aside h2 { font-size: 13px; color: var(--muted); margin: 8px 0 0; font-weight: 600; }
+  #savedList { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .saved-item { display: flex; align-items: center; gap: 4px; }
+  .saved-item button.open { flex: 1; text-align: left; background: none; border: 0; padding: 8px;
+          border-radius: 8px; cursor: pointer; font: inherit; font-size: 14px; color: var(--ink);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .saved-item button.open:hover, .saved-item button.open.on { background: var(--accent-soft); }
+  .saved-item button.del { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 6px; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header { padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+           display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header .title { font-weight: 700; }
+  .status { font-size: 13px; color: var(--muted); margin-left: auto; }
+  .banner { padding: 10px 20px; font-size: 14px; }
+  .banner.private { background: var(--private-soft); color: var(--private); }
+  .banner.saved { background: var(--accent-soft); color: var(--accent); }
+  #log { flex: 1; overflow-y: auto; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 760px; padding: 12px 16px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+  body.is-private .msg.user { background: var(--private); }
+  .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); }
+  .msg.error { align-self: center; color: var(--warn); background: #fff3ec; }
+  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 520px; }
+  .empty h1 { color: var(--ink); font-size: 22px; }
+  form { display: flex; gap: 8px; padding: 12px 20px 8px; background: var(--panel); border-top: 1px solid var(--line); }
+  textarea { flex: 1; resize: none; font: inherit; padding: 10px 12px; border: 1px solid var(--line);
+             border-radius: 10px; min-height: 48px; max-height: 200px; }
+  button.primary, button.ghost { font: inherit; border-radius: 10px; padding: 8px 16px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border: 0; }
+  body.is-private button.primary { background: var(--private); }
+  button.primary:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: none; border: 1px solid var(--line); color: var(--ink); font-size: 14px; }
+  .mode { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .mode button { border: 0; background: none; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; color: var(--muted); }
+  .mode button.on.private { background: var(--private); color: #fff; }
+  .mode button.on.saved { background: var(--accent); color: #fff; }
+  footer { font-size: 12px; color: var(--muted); padding: 0 20px 10px; background: var(--panel); }
+  body.is-private aside .saved-only { opacity: .45; }
+  #bodyPanel { width: 340px; border-left: 1px solid var(--line); background: var(--panel);
+               display: flex; flex-direction: column; }
+  body.no-body #bodyPanel { display: none; }
+  #bodyPanel .head { padding: 12px 16px 4px; font-weight: 700; display: flex; align-items: center; }
+  #bodyPanel .head small { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12px; }
+  #bodyStage { flex: 1; min-height: 260px; position: relative;
+               background: radial-gradient(circle at 50% 40%, #fbfaf7, #efece6); }
+  #bodyHover { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); font-size: 13px;
+               background: rgba(31,35,40,.78); color: #fff; padding: 3px 10px; border-radius: 999px;
+               pointer-events: none; white-space: nowrap; display: none; }
+  .views { display: flex; gap: 6px; justify-content: center; padding: 8px; }
+  .views button.on { background: var(--accent-soft); border-color: var(--accent); }
+  .views button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px;
+                  border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+  #bodyPick { padding: 10px 16px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+  #bodyPick .part { font-size: 17px; font-weight: 700; margin: 2px 0 10px; color: var(--accent); }
+  body.is-private #bodyPick .part { color: var(--private); }
+  #bodyPick .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  #bodyPick .acts button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 10px; cursor: pointer;
+                           border: 1px solid var(--line); background: var(--panel); }
+  #bodyPick .acts button:disabled { opacity: .45; cursor: default; }
+  @media (max-width: 1080px) { aside { display: none; } }
+  @media (max-width: 760px) { #bodyPanel { display: none; } }
+</style>
+</head>
+<body class="is-private">
+<aside>
+  <button class="ghost" id="newBtn">+ New chat</button>
+  <h2 class="saved-only">Saved chats</h2>
+  <div id="savedList" class="saved-only"></div>
+  <div style="font-size:12px;color:var(--muted)">Saved chats stay only on this PC, in the "saved" folder next to the app.</div>
+</aside>
+<main>
+  <header>
+    <span class="title">Health Chat</span>
+    <div class="mode" role="group" aria-label="Chat mode">
+      <button type="button" id="modePrivate" class="on private" aria-pressed="true">Private</button>
+      <button type="button" id="modeSaved" class="saved" aria-pressed="false">Saved</button>
+    </div>
+    <button class="ghost" id="endBtn" type="button">Erase &amp; end</button>
+    <button class="ghost" id="bodyToggle" type="button" aria-pressed="true">Body map</button>
+    <span class="status" id="status">Checking model…</span>
+  </header>
+  <div class="banner private" id="banner" role="status">
+    This chat is never saved. Close the window or press "Erase &amp; end" and it is gone from the screen and from the model's memory.
+  </div>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <label for="input" style="position:absolute;left:-9999px">Message</label>
+    <textarea id="input" placeholder="Ask anything about your health. (Enter to send, Shift+Enter for a new line)"></textarea>
+    <button class="primary" id="sendBtn" type="submit">Send</button>
+  </form>
+  <footer>General information from an AI, not a doctor. Not a diagnosis or prescription. In an emergency, call your local emergency number (e.g. <b>911</b>, <b>112</b>, <b>119</b>). If you are struggling, contact a crisis line (e.g. <b>988</b> in the US).</footer>
+</main>
+<section id="bodyPanel" aria-label="Body map">
+  <div class="head">Body map <small>Drag to rotate · scroll to zoom</small></div>
+  <div id="bodyStage"><div id="bodyHover"></div></div>
+  <div class="views" role="group" aria-label="View">
+    <button type="button" data-view="front">Front</button>
+    <button type="button" data-view="side">Side</button>
+    <button type="button" data-view="back">Back</button>
+  </div>
+  <div id="bodyPick" aria-live="polite">
+    <div style="color:var(--muted)">Click a spot you are curious about or that bothers you. Left and right are <b>the body's own</b> left and right.</div>
+    <div class="part" id="partName">—</div>
+    <div class="acts">
+      <button type="button" id="partExplain" disabled>Explain this area</button>
+      <button type="button" id="partHurts" disabled>This hurts / bothers me</button>
+    </div>
+  </div>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+let mode = "private";          // "private" | "saved"
+let messages = [];             // lives only in this tab's memory
+let chatId = null;
+let busy = false;
+
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+function renderEmpty() {
+  $("log").innerHTML = "";
+  const d = document.createElement("div");
+  d.className = "empty";
+  d.innerHTML = "<h1>Ask anything about your health</h1><p>Everyday questions about sleep, food, exercise or supplements, how the body works, " +
+    "what is in a medicine, or a symptom that bothers you. For symptoms, it helps you judge whether to see a doctor, how urgent it is, and lower-cost options.</p>" +
+    "<p>Nothing leaves this computer: the AI runs entirely on this PC.</p>";
+  $("log").appendChild(d);
+}
+
+function addBubble(role, text) {
+  const empty = $("log").querySelector(".empty");
+  if (empty) empty.remove();
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  d.textContent = text;
+  $("log").appendChild(d);
+  $("log").scrollTop = $("log").scrollHeight;
+  return d;
+}
+
+function renderAll() {
+  if (!messages.length) return renderEmpty();
+  $("log").innerHTML = "";
+  for (const m of messages) addBubble(m.role, m.content);
+}
+
+function forgetModelMemory(useBeacon) {
+  if (useBeacon && navigator.sendBeacon) navigator.sendBeacon("/api/forget", new Blob(["{}"], {type: "application/json"}));
+  else fetch("/api/forget", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}).catch(() => {});
+}
+
+function clearChat() {
+  messages = []; chatId = null;
+  renderEmpty(); markSaved();
+  if (window.body3d) window.body3d.clear();
+  if (window.bodyApi) { pickedPart = null; $("partName").textContent = "—"; $("partHurts").disabled = $("partExplain").disabled = true; }
+}
+
+function setMode(m) {
+  if (m === mode) return;
+  if (messages.length && !confirm(m === "saved"
+      ? "This private chat is not saved and will be erased. Start a new saved chat?"
+      : "Start a new private chat? (The current chat stays saved as it is.)")) return;
+  if (mode === "private") forgetModelMemory(false);
+  mode = m;
+  document.body.classList.toggle("is-private", m === "private");
+  $("modePrivate").classList.toggle("on", m === "private");
+  $("modeSaved").classList.toggle("on", m === "saved");
+  $("modePrivate").setAttribute("aria-pressed", m === "private");
+  $("modeSaved").setAttribute("aria-pressed", m === "saved");
+  $("endBtn").style.display = m === "private" ? "" : "none";
+  const b = $("banner");
+  b.className = "banner " + m;
+  b.textContent = m === "private"
+    ? 'This chat is never saved. Close the window or press "Erase & end" and it is gone from the screen and from the model\'s memory.'
+    : "This chat is saved on this PC after every answer. Reopen or delete it from the list on the left.";
+  clearChat();
+}
+
+async function loadSaved() {
+  const list = await fetch("/api/saved").then(r => r.json()).catch(() => []);
+  const box = $("savedList");
+  box.innerHTML = "";
+  if (!list.length) { box.innerHTML = '<div style="font-size:13px;color:var(--muted)">None yet</div>'; return; }
+  for (const c of list) {
+    const row = document.createElement("div"); row.className = "saved-item";
+    const open = document.createElement("button"); open.className = "open"; open.type = "button";
+    open.textContent = c.title || "Chat"; open.title = new Date(c.updated).toLocaleString();
+    if (c.id === chatId) open.classList.add("on");
+    open.onclick = () => {
+      if (busy) return;
+      if (mode !== "saved") { setMode("saved"); if (mode !== "saved") return; }
+      messages = c.messages; chatId = c.id; renderAll(); markSaved();
+    };
+    const del = document.createElement("button"); del.className = "del"; del.type = "button";
+    del.textContent = "✕"; del.setAttribute("aria-label", "Delete " + (c.title || "chat"));
+    del.onclick = async () => {
+      if (!confirm("Delete this chat for good? This cannot be undone.")) return;
+      await fetch("/api/saved/delete", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: c.id})});
+      if (c.id === chatId) clearChat();
+      loadSaved();
+    };
+    row.append(open, del); box.appendChild(row);
+  }
+}
+function markSaved() { loadSaved(); }
+
+async function saveChat() {
+  if (mode !== "saved" || !messages.length) return;
+  if (!chatId) chatId = newId();
+  const title = messages[0].content.slice(0, 30);
+  await fetch("/api/saved", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({id: chatId, title, updated: Date.now(), messages})});
+  loadSaved();
+}
+
+async function send(text) {
+  busy = true; $("sendBtn").disabled = true;
+  messages.push({role: "user", content: text});
+  addBubble("user", text);
+  const bubble = addBubble("assistant", "…");
+  let answer = "";
+  try {
+    const r = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({messages})});
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || ("Error " + r.status));
+    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (data === "[DONE]") continue;
+        try {
+          const d = JSON.parse(data).choices?.[0]?.delta || {};
+          if (d.reasoning_content && !answer) bubble.textContent = "Thinking…";
+          const delta = d.content;
+          if (delta) { answer += delta; bubble.textContent = answer; $("log").scrollTop = $("log").scrollHeight; }
+        } catch (_) {}
+      }
+    }
+    if (!answer) throw new Error("The answer was empty. Please send it again.");
+    messages.push({role: "assistant", content: answer});
+    await saveChat();
+  } catch (e) {
+    bubble.remove();
+    messages.pop();
+    addBubble("error", "Could not get an answer: " + e.message);
+  } finally {
+    busy = false; $("sendBtn").disabled = false; $("input").focus();
+  }
+}
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const t = $("input").value.trim();
+  if (!t || busy) return;
+  $("input").value = "";
+  send(t);
+};
+$("input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); }
+});
+$("modePrivate").onclick = () => setMode("private");
+$("modeSaved").onclick = () => setMode("saved");
+$("newBtn").onclick = () => {
+  if (busy) return;
+  if (mode === "private") forgetModelMemory(false);
+  clearChat();
+};
+$("endBtn").onclick = () => {
+  if (busy) return;
+  forgetModelMemory(false);
+  clearChat();
+  addBubble("assistant", "Chat erased. Nothing is left on the screen or in the model's memory.");
+};
+// Private chats: wipe the model's memory when the tab closes or navigates away.
+window.addEventListener("pagehide", () => { if (mode === "private" && messages.length) forgetModelMemory(true); });
+
+// --- 3D body hooks (the body itself lives in body3d.js) ---
+let pickedPart = null;
+window.bodyApi = {
+  pick(part) {
+    pickedPart = part;
+    $("partName").textContent = part;
+    $("partHurts").disabled = $("partExplain").disabled = false;
+  },
+  hover(part) {
+    const h = $("bodyHover");
+    h.style.display = part ? "block" : "none";
+    if (part) h.textContent = part;
+  },
+};
+$("partHurts").onclick = () => {
+  if (!pickedPart) return;
+  const box = $("input");
+  const phrase = `My ${pickedPart} hurts or feels off. `;
+  box.value = box.value.trim() ? box.value.trimEnd() + " " + phrase : phrase;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+};
+$("partExplain").onclick = () => {
+  if (!pickedPart || busy) return;
+  send(`What organs or structures are in the ${pickedPart} area, and what does each one do?`);
+};
+$("bodyToggle").onclick = () => {
+  const off = document.body.classList.toggle("no-body");
+  $("bodyToggle").setAttribute("aria-pressed", String(!off));
+};
+
+async function checkHealth() {
+  const h = await fetch("/api/health").then(r => r.json()).catch(() => ({model_ready: false}));
+  $("status").textContent = h.model_ready ? "● Model ready (offline)" : "○ Model server is not running";
+}
+renderEmpty(); loadSaved(); checkHealth(); setInterval(checkHealth, 15000);
+</script>
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }
+</script>
+<script type="module">
+import { mountBody } from "/body3d.js";
+try {
+  const api = mountBody(document.getElementById("bodyStage"), p => window.bodyApi.pick(p), p => window.bodyApi.hover(p));
+  window.body3d = api;
+  api.ready.catch(() => {
+    document.getElementById("bodyStage").insertAdjacentHTML("beforeend",
+      '<p style="position:absolute;inset:auto 0 40% 0;text-align:center;color:#6b6f76">Could not load the body model file.</p>');
+  });
+  document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => api.view(b.dataset.view));
+} catch (e) {
+  document.getElementById("bodyStage").innerHTML =
+    '<p style="padding:16px;color:#6b6f76">3D could not start on this PC. The chat still works.</p>';
+}
+</script>
+</body>
+</html>

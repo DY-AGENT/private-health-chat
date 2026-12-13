@@ -1,0 +1,13 @@
+# model weights and llama.cpp binaries are downloaded by each user
+model/
+llama/
+*.gguf
+# user data
+saved/
+slot_dir_unused/
+# build output
+*.exe
+build/
+dist/
+*.spec
+__pycache__/
