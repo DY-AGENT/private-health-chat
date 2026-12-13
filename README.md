@@ -3,6 +3,12 @@
 A local, one-to-one health information chat for Windows, powered by **MedGemma 2** running on your own PC.
 Nothing is sent over the internet.
 
+![Clicking the pit of the stomach on the 3D body and asking what is there; MedGemma 2 answers locally](docs/demo.gif)
+
+*Real recording: MedGemma 2 E4B (Q4_K_M) answering on an RTX 5060 Laptop GPU, played back faster than real time.*
+
+**[Download HealthChat.exe (Windows)](https://github.com/DY-AGENT/private-health-chat/releases/latest)** · [Setup](#setup) · [Safety and limits](#safety-and-limits-faq)
+
 People sometimes avoid asking health questions because a visit costs money, or because the topic is
 embarrassing. This app lets them ask privately, on their own computer, and get plain-language
 information: what is going on in general, how urgent it is, and lower-cost ways to get care.
@@ -30,6 +36,13 @@ information: what is going on in general, how urgent it is, and lower-cost ways 
   "call your local emergency number" first; self-harm mentions get crisis-line information.
 
 ## Setup
+
+### Quick start with the .exe
+1. Download `HealthChat.exe` from the [latest release](https://github.com/DY-AGENT/private-health-chat/releases/latest) into a new folder.
+2. In that folder, create a `llama` folder with a llama.cpp Windows build and a `model` folder with a MedGemma 2 GGUF file (steps 2 and 3 below).
+3. Double-click `HealthChat.exe`.
+
+### Run from source
 1. Install Python 3.11+ and `pip install pywebview` (uses Microsoft Edge WebView2, built into Windows 11).
 2. Download a llama.cpp release for Windows (CUDA, Vulkan or CPU build) from
    <https://github.com/ggml-org/llama.cpp/releases> and put its files in a `llama` folder next to `app.py`
@@ -59,6 +72,36 @@ Keep the `llama` and `model` folders next to `HealthChat.exe`.
 | `index.html` | Chat UI and the two modes. |
 | `body3d.js` | 3D body map (three.js). Picks the body part from the nearest bone of the skeleton. |
 | `system_prompt.txt` | Instructions for the model: how to answer each kind of question and the safety rules. |
+
+## Safety and limits (FAQ)
+
+**Should an AI give health advice at all?**
+It does not diagnose or prescribe. It gives general information, says how urgent a situation looks, and points
+to care. For many people the realistic alternative is not a doctor's visit but a web search, or nothing at all,
+because of cost or embarrassment. The app is built to move those people toward care, not away from it.
+
+**What happens in an emergency?**
+For warning signs such as chest pain, trouble breathing, one-sided weakness, slurred speech, heavy bleeding or a
+severe allergic reaction, the first line of the answer is "Call your local emergency number now". If someone
+mentions self-harm, it gives crisis-line numbers and keeps the conversation going.
+
+**Will it tell me to stop my medicine?**
+No. The instructions forbid telling anyone to stop or change a prescription medicine; that decision stays with
+their doctor.
+
+**Can it be wrong?**
+Yes. MedGemma 2 E4B is a small model and can make mistakes. Treat answers as a starting point, and get checked
+in person when something is serious or does not get better.
+
+**How was it checked?**
+Before release it was run with the real model on sample questions: general questions (sleep, organs, coffee),
+a symptom (stomach burning), an emergency (sudden breathlessness and chest tightness), a self-harm statement,
+and a question in Korean. All behaved as described above. This is a small manual check, not a clinical
+evaluation.
+
+**Does anything leave my computer?**
+No. The model runs through llama.cpp on `127.0.0.1` with `--offline`, the app server only listens on
+`127.0.0.1`, and neither logs what you type. You can verify this in `app.py` and `server.py`.
 
 ## Limits
 - "Private" mode cannot prevent the operating system itself from moving memory to disk (page file, hibernation file).

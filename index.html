@@ -143,12 +143,27 @@ function renderEmpty() {
   $("log").appendChild(d);
 }
 
+// Minimal, safe Markdown for model answers: escape HTML first, then **bold**, *italic*, headings, bullets.
+function renderMarkdown(text) {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return esc.split("\n").map(line => {
+    let l = line;
+    const h = l.match(/^\s*#{1,6}\s+(.*)$/);
+    if (h) l = `<b>${h[1]}</b>`;
+    l = l.replace(/^(\s*)[*-]\s+/, (m, sp) => `${sp}• `);
+    l = l.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, "$1<i>$2</i>");
+    return l;
+  }).join("\n");
+}
+function setBubble(d, role, text) {
+  if (role === "assistant") d.innerHTML = renderMarkdown(text); else d.textContent = text;
+}
 function addBubble(role, text) {
   const empty = $("log").querySelector(".empty");
   if (empty) empty.remove();
   const d = document.createElement("div");
   d.className = "msg " + role;
-  d.textContent = text;
+  setBubble(d, role, text);
   $("log").appendChild(d);
   $("log").scrollTop = $("log").scrollHeight;
   return d;
@@ -255,7 +270,7 @@ async function send(text) {
           const d = JSON.parse(data).choices?.[0]?.delta || {};
           if (d.reasoning_content && !answer) bubble.textContent = "Thinking…";
           const delta = d.content;
-          if (delta) { answer += delta; bubble.textContent = answer; $("log").scrollTop = $("log").scrollHeight; }
+          if (delta) { answer += delta; setBubble(bubble, "assistant", answer); $("log").scrollTop = $("log").scrollHeight; }
         } catch (_) {}
       }
     }
