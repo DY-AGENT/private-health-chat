@@ -83,7 +83,7 @@ because of cost or embarrassment. The app is built to move those people toward c
 **What happens in an emergency?**
 For warning signs such as chest pain, trouble breathing, one-sided weakness, slurred speech, heavy bleeding or a
 severe allergic reaction, the first line of the answer is "Call your local emergency number now". If someone
-mentions self-harm, it gives crisis-line numbers and keeps the conversation going.
+mentions self-harm, it points them to a local crisis line and keeps the conversation going.
 
 **Will it tell me to stop my medicine?**
 No. The instructions forbid telling anyone to stop or change a prescription medicine; that decision stays with
